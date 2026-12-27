@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KVForge — Will this model fit on this GPU?</title>
+<meta name="description" content="Work out LLM weights, KV cache, max context, max batch and cost per million tokens for any model on any GPU, before you rent it.">
+<style>
+:root{--bg:#0b0f14;--card:#121922;--card2:#0f151d;--line:#223041;--text:#e8eef4;--muted:#93a5b5;--accent:#ffb454;--good:#3ddc97;--bad:#ff6b6b;--blue:#5ec8ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 18px 56px}
+header h1{font-size:clamp(28px,5vw,44px);margin:0 0 6px;letter-spacing:-.02em}
+header h1 span{color:var(--accent)}header p{color:var(--muted);max-width:720px;margin:0}
+.scenarios{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 4px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:9px 14px;font-size:14px}
+button:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:650}
+.grid{display:grid;grid-template-columns:400px 1fr;gap:18px;margin-top:18px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.card h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 14px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:9px 11px;font-size:15px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=range]{padding:0;accent-color:var(--accent)}
+.verdict{font-size:clamp(22px,4vw,32px);font-weight:750;letter-spacing:-.01em}
+.verdict.good{color:var(--good)}.verdict.bad{color:var(--bad)}
+.sub{color:var(--muted);margin-top:4px}
+.bar{display:flex;height:26px;border-radius:8px;overflow:hidden;background:#1a2431;margin:18px 0 8px;border:1px solid var(--line)}
+.bar div{height:100%;transition:width .25s}
+.seg-w{background:var(--accent)}.seg-k{background:var(--blue)}.seg-o{background:#5b6b7c}.seg-free{background:transparent}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat b{display:block;font-size:22px;letter-spacing:-.01em}.stat span{font-size:12.5px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+td.num,th.num{text-align:right}.fit-yes{color:var(--good);font-weight:650}.fit-no{color:var(--bad);font-weight:650}
+tr.current td{background:rgba(255,180,84,.07)}
+.note{color:var(--muted);font-size:13.5px;margin-top:14px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:#1c2836;border:1px solid var(--line);padding:11px 18px;border-radius:11px;transition:transform .25s;max-width:90vw;text-align:center}
+#toast.show{transform:translateX(-50%)}
+footer{color:var(--muted);font-size:13.5px;margin-top:28px}
+footer a{color:var(--accent)}
+code{background:var(--card2);padding:1px 6px;border-radius:5px;font-size:13px}
+.tablewrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1><span>KVForge</span> — will this model fit on this GPU?</h1>
+  <p>Pick a model and a GPU. KVForge adds up the weights, the KV cache for your context and batch size, and runtime overhead — then tells you if it fits, how far context or batch can grow, and roughly what a million output tokens will cost. No sign-up, everything runs in your browser.</p>
+  <div class="scenarios">
+    <button data-scenario="chat">Try: 8B chatbot on an L4</button>
+    <button data-scenario="long">Try: 70B, 32k context</button>
+    <button data-scenario="batch">Try: batch summariser</button>
+    <button data-scenario="laptop">Try: 7B on a laptop GPU</button>
+  </div>
+</header>
+
+<div class="grid">
+<section class="card" aria-label="Inputs">
+  <h2>Model</h2>
+  <label for="modelPreset">Preset</label>
+  <select id="modelPreset"></select>
+  <div class="row">
+    <div><label for="paramsB">Parameters (billions)</label><input id="paramsB" type="number" step="0.01" min="0.1"></div>
+    <div><label for="layers">Layers</label><input id="layers" type="number" step="1" min="1"></div>
+  </div>
+  <div class="row">
+    <div><label for="kvHeads">KV heads</label><input id="kvHeads" type="number" step="1" min="1"></div>
+    <div><label for="headDim">Head dimension</label><input id="headDim" type="number" step="1" min="1"></div>
+  </div>
+  <div class="row">
+    <div><label for="weightBytes">Weight precision</label>
+      <select id="weightBytes"><option value="2">FP16 / BF16</option><option value="1">FP8 / INT8</option><option value="0.5">INT4</option></select></div>
+    <div><label for="kvBytes">KV cache precision</label>
+      <select id="kvBytes"><option value="2">FP16</option><option value="1">FP8</option></select></div>
+  </div>
+
+  <h2 style="margin-top:24px">Workload</h2>
+  <label for="contextRange">Context length: <b id="contextLabel"></b> tokens</label>
+  <input id="contextRange" type="range" min="9" max="18" step="1">
+  <div class="row">
+    <div><label for="contextTokens">Context (exact)</label><input id="contextTokens" type="number" step="1" min="1"></div>
+    <div><label for="batchSize">Batch size (concurrent)</label><input id="batchSize" type="number" step="1" min="1"></div>
+  </div>
+
+  <h2 style="margin-top:24px">GPU</h2>
+  <label for="gpuPreset">Preset</label>
+  <select id="gpuPreset"></select>
+  <div class="row">
+    <div><label for="vram">VRAM (GB)</label><input id="vram" type="number" step="1" min="1"></div>
+    <div><label for="bandwidth">Memory bandwidth (GB/s)</label><input id="bandwidth" type="number" step="1" min="1"></div>
+  </div>
+  <div class="row">
+    <div><label for="costHour">Rental cost ($/hour)</label><input id="costHour" type="number" step="0.01" min="0"></div>
+    <div><label for="overhead">Runtime overhead (%)</label><input id="overhead" type="number" step="1" min="0" max="100"></div>
+  </div>
+  <div class="actions"><button id="resetBtn">Reset to defaults</button></div>
+</section>
+
+<section>
+  <div class="card" aria-label="Result">
+    <div class="verdict" id="verdict">—</div>
+    <div class="sub" id="verdictSub">—</div>
+    <div class="bar" role="img" aria-label="Memory breakdown bar">
+      <div class="seg-w" id="segW"></div><div class="seg-k" id="segK"></div><div class="seg-o" id="segO"></div><div class="seg-free" id="segFree"></div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>Weights <b id="lgW"></b></span>
+      <span><i style="background:var(--blue)"></i>KV cache <b id="lgK"></b></span>
+      <span><i style="background:#5b6b7c"></i>Overhead <b id="lgO"></b></span>
+      <span>Free <b id="lgFree"></b></span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stTotal">—</b><span>Total memory needed</span></div>
+      <div class="stat"><b id="stKvToken">—</b><span>KV cache per token</span></div>
+      <div class="stat"><b id="stMaxCtx">—</b><span>Max context at this batch</span></div>
+      <div class="stat"><b id="stMaxBatch">—</b><span>Max batch at this context</span></div>
+      <div class="stat"><b id="stTps">—</b><span>Decode ceiling, 1 stream (tok/s)</span></div>
+      <div class="stat"><b id="stCost">—</b><span>Est. cost per 1M output tokens</span></div>
+    </div>
+    <p class="note" id="advice"></p>
+    <div class="actions">
+      <button class="primary" id="copyBtn">Copy report</button>
+      <button id="jsonBtn">Download JSON</button>
+      <button id="csvBtn">Download GPU comparison (CSV)</button>
+      <button id="shareBtn">Copy share link</button>
+      <button id="apiBtn">Check with server API</button>
+    </div>
+    <p class="note" id="apiResult" aria-live="polite"></p>
+  </div>
+
+  <div class="card" style="margin-top:18px" aria-label="GPU comparison">
+    <h2>Same workload on other GPUs</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>GPU</th><th class="num">VRAM</th><th>Fits?</th><th class="num">Headroom</th><th class="num">Max batch</th><th class="num">$/1M tokens</th></tr></thead>
+      <tbody id="gpuTable"></tbody>
+    </table></div>
+    <p class="note">Speed and cost use the memory-bandwidth ceiling (each decoded token reads the weights once), so treat them as best-case estimates — real serving with a good engine lands below the ceiling. Rental prices are editable starting points, not quotes. Architecture presets are approximate public specs; edit any field for your exact model.</p>
+  </div>
+</section>
+</div>
+
+<footer>
+  Built by Nikhil Kumar Jha, Software Engineer. Same maths in three places: this page, the live
+  <code>POST /api/plan</code> endpoint, and a FastAPI service in the repo with tests.
+  Formulas: weights = parameters × bytes; KV per token = 2 × layers × KV heads × head dim × bytes.
+</footer>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const MODELS=[
+ {id:"llama8",name:"Llama 3.1 8B",paramsB:8.03,layers:32,kvHeads:8,headDim:128},
+ {id:"llama70",name:"Llama 3.1 70B",paramsB:70.6,layers:80,kvHeads:8,headDim:128},
+ {id:"qwen32",name:"Qwen2.5 32B",paramsB:32.5,layers:64,kvHeads:8,headDim:128},
+ {id:"mistral7",name:"Mistral 7B",paramsB:7.3,layers:32,kvHeads:8,headDim:128},
+ {id:"phi14",name:"Phi-4 14B",paramsB:14.7,layers:40,kvHeads:10,headDim:128},
+ {id:"custom",name:"Custom model",paramsB:13,layers:40,kvHeads:8,headDim:128},
+];
+const GPUS=[
+ {id:"l4",name:"NVIDIA L4",vram:24,bandwidth:300,cost:0.80},
+ {id:"a10g",name:"NVIDIA A10G",vram:24,bandwidth:600,cost:1.00},
+ {id:"rtx4090",name:"RTX 4090",vram:24,bandwidth:1008,cost:0.74},
+ {id:"a10040",name:"A100 40GB",vram:40,bandwidth:1555,cost:1.60},
+ {id:"a10080",name:"A100 80GB",vram:80,bandwidth:1935,cost:2.20},
+ {id:"h100",name:"H100 80GB",vram:80,bandwidth:3350,cost:3.50},
+ {id:"h200",name:"H200 141GB",vram:141,bandwidth:4800,cost:4.50},
+ {id:"custom",name:"Custom GPU",vram:16,bandwidth:400,cost:0.50},
+];
+const DEFAULTS={model:"llama8",paramsB:8.03,layers:32,kvHeads:8,headDim:128,weightBytes:2,kvBytes:2,
+ contextTokens:8192,batchSize:4,gpu:"l4",vram:24,bandwidth:300,costHour:0.80,overhead:10};
+const $=id=>document.getElementById(id);
+const fmt=(n,d=2)=>Number(n).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtInt=n=>Math.round(n).toLocaleString("en-IN");
+
+function fillPresets(){
+ $("modelPreset").innerHTML=MODELS.map(m=>`<option value="${m.id}">${m.name}</option>`).join("");
+ $("gpuPreset").innerHTML=GPUS.map(g=>`<option value="${g.id}">${g.name} · ${g.vram} GB</option>`).join("");
+}
+function readState(){
+ const s={model:$("modelPreset").value,gpu:$("gpuPreset").value};
+ for(const k of ["paramsB","layers","kvHeads","headDim","weightBytes","kvBytes","contextTokens","batchSize","vram","bandwidth","costHour","overhead"])
+   s[k]=parseFloat($(k).value);
+ return s;
+}
+function writeState(s){
+ $("modelPreset").value=s.model;$("gpuPreset").value=s.gpu;
+ for(const k of ["paramsB","layers","kvHeads","headDim","weightBytes","kvBytes","contextTokens","batchSize","vram","bandwidth","costHour","overhead"])
+   $(k).value=s[k];
+ $("contextRange").value=Math.round(Math.log2(Math.max(512,s.contextTokens)));
+}
+function compute(s,gpuOverride){
+ const vram=gpuOverride?gpuOverride.vram:s.vram;
+ const bw=gpuOverride?gpuOverride.bandwidth:s.bandwidth;
+ const cost=gpuOverride?gpuOverride.cost:s.costHour;
+ const weights=s.paramsB*s.weightBytes;
+ const kvPerToken=2*s.layers*s.kvHeads*s.headDim*s.kvBytes;
+ const kv=kvPerToken*s.contextTokens*s.batchSize/1e9;
+ const sub=weights+kv, oh=sub*s.overhead/100, total=sub+oh;
+ const budget=vram/(1+s.overhead/100), kvBudget=budget-weights;
+ const maxCtx=kvBudget>0?Math.floor(kvBudget*1e9/(kvPerToken*s.batchSize)):0;
+ const maxBatch=kvBudget>0?Math.floor(kvBudget*1e9/(kvPerToken*s.contextTokens)):0;
+ const single=weights>0?bw/weights:0, agg=single*s.batchSize;
+ const cost1m=agg>0?cost/(agg*3600)*1e6:null;
+ return{weights,kvPerTokenKB:kvPerToken/1024,kv,oh,total,vram,headroom:vram-total,
+  fits:total<=vram,util:total/vram*100,maxCtx,maxBatch,single,agg,cost1m};
+}
+let last=null,lastState=null;
+function render(){
+ const s=readState();lastState=s;
+ $("contextLabel").textContent=fmtInt(s.contextTokens||0);
+ const bad=["paramsB","layers","kvHeads","headDim","contextTokens","batchSize","vram","bandwidth"]
+   .some(k=>!(s[k]>0))||!(s.costHour>=0)||!(s.overhead>=0&&s.overhead<=100);
+ if(bad){$("verdict").textContent="Check your inputs";$("verdict").className="verdict bad";
+   $("verdictSub").textContent="Every field needs a positive number (cost and overhead can be zero).";return;}
+ const r=compute(s);last=r;
+ const modelName=MODELS.find(m=>m.id===s.model)?.name||"Custom model";
+ const gpuName=GPUS.find(g=>g.id===s.gpu)?.name||"Custom GPU";
+ $("verdict").textContent=r.fits?"Yes — it fits.":"No — it will not fit.";
+ $("verdict").className="verdict "+(r.fits?"good":"bad");
+ $("verdictSub").textContent=`${modelName} at ${fmtInt(s.contextTokens)} context × batch ${fmtInt(s.batchSize)} needs ${fmt(r.total)} GB of the ${gpuName}'s ${fmt(s.vram,0)} GB (${fmt(r.util,1)}%).`;
+ const pct=x=>Math.max(0,Math.min(100,x/r.vram*100))+"%";
+ $("segW").style.width=pct(r.weights);$("segK").style.width=pct(r.kv);
+ $("segO").style.width=pct(r.oh);$("segFree").style.width=pct(Math.max(0,r.headroom));
+ $("lgW").textContent=fmt(r.weights)+" GB";$("lgK").textContent=fmt(r.kv)+" GB";
+ $("lgO").textContent=fmt(r.oh)+" GB";$("lgFree").textContent=fmt(Math.max(0,r.headroom))+" GB";
+ $("stTotal").textContent=fmt(r.total)+" GB";
+ $("stKvToken").textContent=fmt(r.kvPerTokenKB,1)+" KB";
+ $("stMaxCtx").textContent=r.maxCtx?fmtInt(r.maxCtx):"0";
+ $("stMaxBatch").textContent=r.maxBatch?fmtInt(r.maxBatch):"0";
+ $("stTps").textContent=fmt(r.single,0);
+ $("stCost").textContent=r.cost1m==null?"—":"$"+fmt(r.cost1m,2);
+ $("advice").textContent=r.fits
+   ?(r.headroom<2?"It fits, but with under 2 GB spare — a longer prompt spike or a bigger batch will tip it over. Consider FP8 KV cache for breathing room."
+     :"Comfortable fit. You could raise batch size toward "+fmtInt(r.maxBatch)+" or context toward "+fmtInt(r.maxCtx)+" tokens before memory runs out.")
+   :(r.weights*(1+s.overhead/100)>s.vram
+     ?"The weights alone (with overhead) exceed this GPU. Quantise the weights (FP8 or INT4 above) or pick a bigger GPU from the table below."
+     :"Weights fit, but the KV cache pushes it over. Shorten context, cut batch size, switch KV cache to FP8, or move up a GPU size below.");
+ $("gpuTable").innerHTML=GPUS.filter(g=>g.id!=="custom").map(g=>{
+   const x=compute(s,g);
+   return `<tr class="${g.id===s.gpu?"current":""}"><td>${g.name}</td><td class="num">${g.vram} GB</td>
+   <td class="${x.fits?"fit-yes":"fit-no"}">${x.fits?"Fits":"No"}</td>
+   <td class="num">${x.headroom>=0?fmt(x.headroom):"−"+fmt(-x.headroom)} GB</td>
+   <td class="num">${fmtInt(x.maxBatch)}</td><td class="num">${x.cost1m==null?"—":"$"+fmt(x.cost1m,2)}</td></tr>`;
+ }).join("");
+}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");
+ clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2600);}
+async function copyText(text,msg){
+ try{await navigator.clipboard.writeText(text);toast(msg);}
+ catch{const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);
+  ta.select();document.execCommand("copy");ta.remove();toast(msg);}
+}
+function download(name,content,type){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast("Downloaded "+name);
+}
+function reportText(){
+ const s=lastState,r=last;
+ const modelName=MODELS.find(m=>m.id===s.model)?.name,gpuName=GPUS.find(g=>g.id===s.gpu)?.name;
+ return `KVForge report
+Model: ${modelName} (${s.paramsB}B params, ${s.layers} layers, ${s.kvHeads} KV heads, head dim ${s.headDim})
+Weights precision: ${s.weightBytes} bytes/param · KV precision: ${s.kvBytes} bytes
+Workload: ${fmtInt(s.contextTokens)} context × batch ${fmtInt(s.batchSize)}
+GPU: ${gpuName} (${s.vram} GB, ${s.bandwidth} GB/s, $${s.costHour}/hr)
+Weights ${fmt(r.weights)} GB + KV cache ${fmt(r.kv)} GB + overhead ${fmt(r.oh)} GB = ${fmt(r.total)} GB
+Verdict: ${r.fits?"FITS":"DOES NOT FIT"} (${fmt(r.util,1)}% of VRAM, headroom ${fmt(r.headroom)} GB)
+Max context at this batch: ${fmtInt(r.maxCtx)} tokens · Max batch at this context: ${fmtInt(r.maxBatch)}
+Decode ceiling ~${fmt(r.single,0)} tok/s single stream · Est. $${r.cost1m==null?"—":fmt(r.cost1m,2)} per 1M output tokens`;
+}
+const SCENARIOS={
+ chat:{...DEFAULTS},
+ long:{...DEFAULTS,model:"llama70",paramsB:70.6,layers:80,kvHeads:8,headDim:128,weightBytes:1,
+   contextTokens:32768,batchSize:4,gpu:"h100",vram:80,bandwidth:3350,costHour:3.5},
+ batch:{...DEFAULTS,contextTokens:4096,batchSize:64,gpu:"a10080",vram:80,bandwidth:1935,costHour:2.2},
+ laptop:{...DEFAULTS,model:"mistral7",paramsB:7.3,layers:32,kvHeads:8,headDim:128,weightBytes:0.5,
+   contextTokens:8192,batchSize:1,gpu:"custom",vram:8,bandwidth:272,costHour:0},
+};
+function init(){
+ fillPresets();
+ const q=new URLSearchParams(location.search);
+ const start={...DEFAULTS};
+ for(const k of Object.keys(DEFAULTS)) if(q.has(k)){
+   start[k]=isNaN(parseFloat(q.get(k)))||["model","gpu"].includes(k)?q.get(k):parseFloat(q.get(k));}
+ writeState(start);render();
+ document.querySelectorAll("input,select").forEach(el=>el.addEventListener("input",()=>{
+   if(el.id==="modelPreset"){const m=MODELS.find(x=>x.id===el.value);
+     if(m){$("paramsB").value=m.paramsB;$("layers").value=m.layers;$("kvHeads").value=m.kvHeads;$("headDim").value=m.headDim;}}
+   if(el.id==="gpuPreset"){const g=GPUS.find(x=>x.id===el.value);
+     if(g){$("vram").value=g.vram;$("bandwidth").value=g.bandwidth;$("costHour").value=g.cost;}}
+   if(el.id==="contextRange"){$("contextTokens").value=Math.pow(2,parseInt(el.value));}
+   if(el.id==="contextTokens"){$("contextRange").value=Math.round(Math.log2(Math.max(512,parseFloat(el.value)||512)));}
+   render();
+ }));
+ document.querySelectorAll("[data-scenario]").forEach(b=>b.addEventListener("click",()=>{
+   writeState(SCENARIOS[b.dataset.scenario]);render();toast("Scenario loaded — tweak anything.");}));
+ $("resetBtn").addEventListener("click",()=>{writeState(DEFAULTS);render();toast("Back to defaults.");});
+ $("copyBtn").addEventListener("click",()=>last&&copyText(reportText(),"Report copied."));
+ $("jsonBtn").addEventListener("click",()=>last&&download("kvforge-plan.json",
+   JSON.stringify({inputs:lastState,result:last},null,2),"application/json"));
+ $("csvBtn").addEventListener("click",()=>{
+   if(!last)return;
+   const rows=[["gpu","vram_gb","fits","headroom_gb","max_batch","cost_per_1m_usd"]];
+   for(const g of GPUS.filter(g=>g.id!=="custom")){const x=compute(lastState,g);
+     rows.push([g.name,g.vram,x.fits,x.headroom.toFixed(2),x.maxBatch,x.cost1m?.toFixed(4)??""]);}
+   download("kvforge-gpu-comparison.csv",rows.map(r=>r.join(",")).join("\n"),"text/csv");});
+ $("shareBtn").addEventListener("click",()=>{
+   const url=location.origin+location.pathname+"?"+new URLSearchParams(lastState).toString();
+   copyText(url,"Share link copied — it opens with these exact inputs.");});
+ $("apiBtn").addEventListener("click",async()=>{
+   const s=lastState;$("apiResult").textContent="Asking the server…";
+   try{
+     const res=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},
+       body:JSON.stringify({params_b:s.paramsB,layers:s.layers,kv_heads:s.kvHeads,head_dim:s.headDim,
+        context_tokens:s.contextTokens,batch_size:s.batchSize,weight_bytes:s.weightBytes,
+        kv_bytes:s.kvBytes,gpu_vram_gb:s.vram,gpu_bandwidth_gbps:s.bandwidth,
+        gpu_cost_per_hour:s.costHour,overhead_pct:s.overhead})});
+     const data=await res.json();
+     if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
+     const match=Math.abs(data.total_gb-last.total)<0.01&&data.fits===last.fits;
+     $("apiResult").textContent=`Server API says: total ${fmt(data.total_gb)} GB, ${data.fits?"fits":"does not fit"}, max batch ${fmtInt(data.max_batch_size)}. `+
+       (match?"Matches the in-browser result exactly.":"Differs from the browser result — please report this.");
+   }catch(e){$("apiResult").textContent="Server check could not run ("+e.message+"). The in-browser result above still stands.";}
+ });
+}
+init();
+</script>
+</body>
+</html>
