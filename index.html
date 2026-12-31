@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bada AI model chalane ke liye kitni taakat chahiye, pehle hisaab lagao — KVForge</title>
-<meta name="description" content="Bada AI model chalane ke liye kitni taakat chahiye, pehle hisaab lagao. Ek click me sample dekho — model chalega ya nahi aur kharcha kitna, plain shabdon me.">
+<title>Work out if a big AI model will run on your machine | KVForge</title>
+<meta name="description" content="Work out if a big AI model will run on your machine before you pay for it. Try a sample in one click and see the answer and the cost in plain words.">
 <style>
 :root{--bg:#0b0f14;--card:#121922;--card2:#0f151d;--line:#223041;--text:#e8eef4;--muted:#93a5b5;--accent:#ffb454;--good:#3ddc97;--bad:#ff6b6b;--blue:#5ec8ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -61,18 +61,19 @@ button{min-height:44px}button.big{font-size:17px;padding:14px 22px;font-weight:7
 <body>
 <div class="wrap">
 <header>
-  <p class="plain-line">Bada AI model chalane ke liye kitni taakat chahiye, pehle hisaab lagao.</p>
-  <div class="example"><b>Maan lo tumhare paas</b> ek bada AI model hai jo tum apne computer ya kiraye ki
-  machine par chalana chahte ho. Machine chhoti pad gayi to model chalega hi nahi aur paisa barbaad hoga.
-  Yahan model aur machine chuno — ye pehle hi bata dega chalega ya nahi, aur kharcha kitna aayega.</div>
-  <p style="margin-top:14px"><b style="color:var(--text)">KVForge</b> — technical detail: pick a model and a GPU;
-  it adds up weights, KV cache and overhead, then tells you if it fits and what it will cost.
-  No sign-up, everything runs in your browser.</p>
+  <p class="plain-line">Work out if a big AI model will run on your machine.</p>
+  <div class="example"><b>Imagine you have</b> a big AI model you want to run on your own computer
+  or on a rented machine. If the machine is too small, the model will not start and the money is
+  wasted. Pick a model and a machine here. This page tells you first if it will run and what it
+  will cost.</div>
+  <p style="margin-top:14px"><b style="color:var(--text)">KVForge</b> is the technical name for
+  this page. Pick a model and a GPU. It adds up the weights, the KV cache and the overhead. Then it
+  tells you if it fits and what it will cost. No sign-up. Everything runs in your browser.</p>
   <div class="scenarios">
-    <button class="primary big" data-scenario="chat">Ek click me try karo — chhota model, aam machine</button>
-    <button data-scenario="long">Bahut bada model, lambi baatcheet</button>
-    <button data-scenario="batch">Ek saath bahut saare kaam</button>
-    <button data-scenario="laptop">Laptop par chhota model</button>
+    <button class="primary big" data-scenario="chat">Try it in one click. Small model, common machine</button>
+    <button data-scenario="long">Very big model, long chat</button>
+    <button data-scenario="batch">Many jobs at the same time</button>
+    <button data-scenario="laptop">Small model on a laptop</button>
   </div>
 </header>
 
@@ -120,9 +121,9 @@ button{min-height:44px}button.big{font-size:17px;padding:14px 22px;font-weight:7
 
 <section>
   <div class="card" aria-label="Result">
-    <div class="verdict" id="verdict">—</div>
-    <div class="sub" id="verdictSub">—</div>
-    <div class="meaning" id="plainMeaning">—</div>
+    <div class="verdict" id="verdict">-</div>
+    <div class="sub" id="verdictSub">-</div>
+    <div class="meaning" id="plainMeaning">-</div>
     <div class="bar" role="img" aria-label="Memory breakdown bar">
       <div class="seg-w" id="segW"></div><div class="seg-k" id="segK"></div><div class="seg-o" id="segO"></div><div class="seg-free" id="segFree"></div>
     </div>
@@ -133,12 +134,12 @@ button{min-height:44px}button.big{font-size:17px;padding:14px 22px;font-weight:7
       <span>Free <b id="lgFree"></b></span>
     </div>
     <div class="stats">
-      <div class="stat"><b id="stTotal">—</b><span>Total memory needed</span></div>
-      <div class="stat"><b id="stKvToken">—</b><span>KV cache per token</span></div>
-      <div class="stat"><b id="stMaxCtx">—</b><span>Max context at this batch</span></div>
-      <div class="stat"><b id="stMaxBatch">—</b><span>Max batch at this context</span></div>
-      <div class="stat"><b id="stTps">—</b><span>Decode ceiling, 1 stream (tok/s)</span></div>
-      <div class="stat"><b id="stCost">—</b><span>Est. cost per 1M output tokens</span></div>
+      <div class="stat"><b id="stTotal">-</b><span>Total memory needed</span></div>
+      <div class="stat"><b id="stKvToken">-</b><span>KV cache per token</span></div>
+      <div class="stat"><b id="stMaxCtx">-</b><span>Max context at this batch</span></div>
+      <div class="stat"><b id="stMaxBatch">-</b><span>Max batch at this context</span></div>
+      <div class="stat"><b id="stTps">-</b><span>Decode ceiling, 1 stream (tok/s)</span></div>
+      <div class="stat"><b id="stCost">-</b><span>Est. cost per 1M output tokens</span></div>
     </div>
     <p class="note" id="advice"></p>
     <div class="actions">
@@ -157,14 +158,14 @@ button{min-height:44px}button.big{font-size:17px;padding:14px 22px;font-weight:7
       <thead><tr><th>GPU</th><th class="num">VRAM</th><th>Fits?</th><th class="num">Headroom</th><th class="num">Max batch</th><th class="num">$/1M tokens</th></tr></thead>
       <tbody id="gpuTable"></tbody>
     </table></div>
-    <p class="note">Speed and cost use the memory-bandwidth ceiling (each decoded token reads the weights once), so treat them as best-case estimates — real serving with a good engine lands below the ceiling. Rental prices are editable starting points, not quotes. Architecture presets are approximate public specs; edit any field for your exact model.</p>
+    <p class="note">Speed and cost use the memory-bandwidth ceiling (each decoded token reads the weights once), so treat them as best-case estimates. Real serving with a good engine lands below the ceiling. Rental prices are editable starting points, not quotes. Architecture presets are approximate public specs; edit any field for your exact model.</p>
   </div>
 </section>
 </div>
 
 <footer>
   Built by Nikhil Kumar Jha, Software Engineer. Same maths in three places: this page, the live
-  <code>POST /api/plan</code> endpoint, and a FastAPI service in the repo with tests.
+  <code>POST /api/plan</code> endpoint and a FastAPI service in the repo with tests.
   Formulas: weights = parameters × bytes; KV per token = 2 × layers × KV heads × head dim × bytes.
 </footer>
 </div>
@@ -238,12 +239,12 @@ function render(){
  const r=compute(s);last=r;
  const modelName=MODELS.find(m=>m.id===s.model)?.name||"Custom model";
  const gpuName=GPUS.find(g=>g.id===s.gpu)?.name||"Custom GPU";
- $("verdict").textContent=r.fits?"Yes — it fits.":"No — it will not fit.";
+ $("verdict").textContent=r.fits?"Yes. It fits.":"No. It will not fit.";
  $("verdict").className="verdict "+(r.fits?"good":"bad");
  $("verdictSub").textContent=`${modelName} at ${fmtInt(s.contextTokens)} context × batch ${fmtInt(s.batchSize)} needs ${fmt(r.total)} GB of the ${gpuName}'s ${fmt(s.vram,0)} GB (${fmt(r.util,1)}%).`;
- $("plainMeaning").textContent="Iska matlab hai: "+(r.fits
-   ?"ye model is machine par chal jayega. "+fmt(Math.max(0,r.headroom))+" GB jagah bachi hai, matlab ek saath "+fmtInt(r.maxBatch)+" kaam tak chal sakte hain bina atke."
-   :"ye model is machine par nahi chalega — jagah "+fmt(-r.headroom)+" GB kam pad rahi hai. Ya to badi machine lo, ya chhota model chuno, ya ek saath chalne wale kaam kam karo. Neeche wali list me badi machinein dikh rahi hain.");
+ $("plainMeaning").textContent="What this means: "+(r.fits
+   ?"this model will run on this machine. You have "+fmt(Math.max(0,r.headroom))+" GB to spare, so up to "+fmtInt(r.maxBatch)+" job(s) can run at the same time."
+   :"this model will not run on this machine. You are short by "+fmt(-r.headroom)+" GB. Pick a bigger machine, pick a smaller model or run fewer jobs at once. Bigger machines are in the table below.");
  const pct=x=>Math.max(0,Math.min(100,x/r.vram*100))+"%";
  $("segW").style.width=pct(r.weights);$("segK").style.width=pct(r.kv);
  $("segO").style.width=pct(r.oh);$("segFree").style.width=pct(Math.max(0,r.headroom));
@@ -254,19 +255,19 @@ function render(){
  $("stMaxCtx").textContent=r.maxCtx?fmtInt(r.maxCtx):"0";
  $("stMaxBatch").textContent=r.maxBatch?fmtInt(r.maxBatch):"0";
  $("stTps").textContent=fmt(r.single,0);
- $("stCost").textContent=r.cost1m==null?"—":"$"+fmt(r.cost1m,2);
+ $("stCost").textContent=r.cost1m==null?"-":"$"+fmt(r.cost1m,2);
  $("advice").textContent=r.fits
-   ?(r.headroom<2?"It fits, but with under 2 GB spare — a longer prompt spike or a bigger batch will tip it over. Consider FP8 KV cache for breathing room."
+   ?(r.headroom<2?"It fits, but with under 2 GB spare. A longer prompt spike or a bigger batch will tip it over. Consider FP8 KV cache for breathing room."
      :"Comfortable fit. You could raise batch size toward "+fmtInt(r.maxBatch)+" or context toward "+fmtInt(r.maxCtx)+" tokens before memory runs out.")
    :(r.weights*(1+s.overhead/100)>s.vram
      ?"The weights alone (with overhead) exceed this GPU. Quantise the weights (FP8 or INT4 above) or pick a bigger GPU from the table below."
-     :"Weights fit, but the KV cache pushes it over. Shorten context, cut batch size, switch KV cache to FP8, or move up a GPU size below.");
+     :"Weights fit, but the KV cache pushes it over. Shorten context, cut batch size, switch KV cache to FP8 or move up a GPU size below.");
  $("gpuTable").innerHTML=GPUS.filter(g=>g.id!=="custom").map(g=>{
    const x=compute(s,g);
    return `<tr class="${g.id===s.gpu?"current":""}"><td>${g.name}</td><td class="num">${g.vram} GB</td>
    <td class="${x.fits?"fit-yes":"fit-no"}">${x.fits?"Fits":"No"}</td>
-   <td class="num">${x.headroom>=0?fmt(x.headroom):"−"+fmt(-x.headroom)} GB</td>
-   <td class="num">${fmtInt(x.maxBatch)}</td><td class="num">${x.cost1m==null?"—":"$"+fmt(x.cost1m,2)}</td></tr>`;
+   <td class="num">${x.headroom>=0?fmt(x.headroom):"-"+fmt(-x.headroom)} GB</td>
+   <td class="num">${fmtInt(x.maxBatch)}</td><td class="num">${x.cost1m==null?"-":"$"+fmt(x.cost1m,2)}</td></tr>`;
  }).join("");
 }
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");
@@ -292,7 +293,7 @@ GPU: ${gpuName} (${s.vram} GB, ${s.bandwidth} GB/s, $${s.costHour}/hr)
 Weights ${fmt(r.weights)} GB + KV cache ${fmt(r.kv)} GB + overhead ${fmt(r.oh)} GB = ${fmt(r.total)} GB
 Verdict: ${r.fits?"FITS":"DOES NOT FIT"} (${fmt(r.util,1)}% of VRAM, headroom ${fmt(r.headroom)} GB)
 Max context at this batch: ${fmtInt(r.maxCtx)} tokens · Max batch at this context: ${fmtInt(r.maxBatch)}
-Decode ceiling ~${fmt(r.single,0)} tok/s single stream · Est. $${r.cost1m==null?"—":fmt(r.cost1m,2)} per 1M output tokens`;
+Decode ceiling ~${fmt(r.single,0)} tok/s single stream · Est. $${r.cost1m==null?"-":fmt(r.cost1m,2)} per 1M output tokens`;
 }
 const SCENARIOS={
  chat:{...DEFAULTS},
@@ -319,7 +320,7 @@ function init(){
    render();
  }));
  document.querySelectorAll("[data-scenario]").forEach(b=>b.addEventListener("click",()=>{
-   writeState(SCENARIOS[b.dataset.scenario]);render();toast("Scenario loaded — tweak anything.");}));
+   writeState(SCENARIOS[b.dataset.scenario]);render();toast("Scenario loaded. Tweak anything.");document.querySelector("[aria-label=Result]").scrollIntoView({behavior:"smooth",block:"start"});}));
  $("resetBtn").addEventListener("click",()=>{writeState(DEFAULTS);render();toast("Back to defaults.");});
  $("copyBtn").addEventListener("click",()=>last&&copyText(reportText(),"Report copied."));
  $("jsonBtn").addEventListener("click",()=>last&&download("kvforge-plan.json",
@@ -332,7 +333,7 @@ function init(){
    download("kvforge-gpu-comparison.csv",rows.map(r=>r.join(",")).join("\n"),"text/csv");});
  $("shareBtn").addEventListener("click",()=>{
    const url=location.origin+location.pathname+"?"+new URLSearchParams(lastState).toString();
-   copyText(url,"Share link copied — it opens with these exact inputs.");});
+   copyText(url,"Share link copied. It opens with these exact inputs.");});
  $("apiBtn").addEventListener("click",async()=>{
    const s=lastState;$("apiResult").textContent="Asking the server…";
    try{
@@ -345,7 +346,7 @@ function init(){
      if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
      const match=Math.abs(data.total_gb-last.total)<0.01&&data.fits===last.fits;
      $("apiResult").textContent=`Server API says: total ${fmt(data.total_gb)} GB, ${data.fits?"fits":"does not fit"}, max batch ${fmtInt(data.max_batch_size)}. `+
-       (match?"Matches the in-browser result exactly.":"Differs from the browser result — please report this.");
+       (match?"Matches the in-browser result exactly.":"Differs from the browser result. Please report this.");
    }catch(e){$("apiResult").textContent="Server check could not run ("+e.message+"). The in-browser result above still stands.";}
  });
 }

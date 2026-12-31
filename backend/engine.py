@@ -1,7 +1,7 @@
 """KVForge calculation engine.
 
 Pure functions, no I/O. The same formulas run in the browser for instant
-feedback, in the Vercel serverless function at /api/plan, and in the
+feedback, in the Vercel serverless function at /api/plan and in the
 FastAPI app in backend/main.py, so every surface gives the same answer.
 """
 from __future__ import annotations
